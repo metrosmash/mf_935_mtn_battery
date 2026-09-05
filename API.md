@@ -14,7 +14,9 @@ All endpoints hang off two base paths:
 - `GET /goform/goform_get_cmd_process` — read-only status queries
 - `POST /goform/goform_set_cmd_process` — state-changing actions (**out of scope for this project** — avoid)
 
-Session state is tracked via a `stok` cookie. No session (or an expired one) causes read endpoints to return empty-string field values rather than an HTTP error.
+**Connection:** use plain `http://` on port `80` against the router's local IP (e.g. `192.168.0.1`) — this is the confirmed-working combination. The `https://mtnbroadband.ng` hostname (likely a DNS alias for the same device) may serve a self-signed/weak certificate; attempting `https://` on the raw local IP has failed with `CERTIFICATE_VERIFY_FAILED` ("EE certificate key too weak") in testing. Don't reach for `verify=False` reflexively to work around this — confirm you actually need HTTPS at all before disabling cert validation.
+
+Session state is tracked via a `stok` cookie — but **critically, this is not per-client authentication**. Verified (see below): the device holds **exactly one authenticated session slot, globally** — not per device, not per client. Any client's read succeeds as long as the slot is occupied by *someone*, regardless of who's asking or whether the request carries any cookie at all. Logging in from a new client **evicts** whoever currently holds the slot (this is what login result `"2"` / `duplicateUser` represents). No active session (slot empty, or evicted) causes read endpoints to return empty-string field values rather than an HTTP error, for everyone, regardless of who's asking.
 
 ---
 
@@ -97,6 +99,21 @@ GET /goform/goform_get_cmd_process?cmd=battery_value
 ```
 Empty string, not an HTTP error. Treat this as a distinct app state ("no session"), not a parse failure or "0%".
 
+### ⚠️ Confirmed: authentication is a single global slot, not per-client
+
+Verified in two directions:
+1. A bare `requests.get()` call (zero cookies, no prior login in-script) returned real battery data while a browser tab elsewhere was logged in.
+2. A script-initiated login was picked up by an unrelated browser tab on simple page reload — no re-login needed there.
+3. **Correction to the above:** logging in from a *second device* while a first device's browser session was active immediately invalidated the first device's session — confirming this is not "shared/coexisting" access but a **single contested slot**. Whoever logs in most recently evicts whoever held it before (`result: "2"` / `duplicateUser` is the signal for this contention on the losing side's next login attempt).
+
+**This means:** the router isn't checking "is *this* request's `stok` valid" — it's checking "is the device's one global session slot currently occupied." Practical implications:
+- A read-only client (this app) doesn't strictly need to authenticate itself if it's willing to rely on someone else (e.g. the user, via the web panel) periodically logging in — but it will get evicted the moment anyone else logs in, including this app's own next restart-and-relogin.
+- This app authenticating itself (via the LD/hash flow above) will **kick out** anyone currently using the web panel, and vice versa. This is a real UX collision to design around (e.g. don't auto-login aggressively if the user might be using the panel themselves), not just a footnote.
+- Security note: any device on the same network can read status data (SSID, connected devices, LAN IP, SMS unread count, battery) with zero credentials of its own, for as long as *anyone's* session occupies the slot. Worth stating plainly in the README as a property of this firmware.
+- ⚠️ Not yet tested: whether eviction is immediate (old session dead on its very next request) or the old session lingers briefly. Worth confirming if precise collision behavior matters to the UX.
+
+**Design decision made:** this app will self-authenticate (fallback/primary) rather than only piggybacking on an externally-created session, to guarantee autonomous operation — accepting the trade-off that it may occasionally evict a manual web-panel session, and vice versa.
+
 ---
 
 ## 4. Poll Full Status (wide — use sparingly, not for tight polling loops)
@@ -137,7 +154,7 @@ Hardcoded 3-hour (10800s) assumption, linear scaling. A rate-of-drain-based esti
 ## Security Notes (for README, not implementation)
 
 - The `multi_data` endpoint returns LAN IP, station MAC address, SMS unread flags, and connected-device counts once authenticated — treat as sensitive, don't log/persist unnecessarily.
-- `ACCESSIBLE_ID_SUPPORT: true` is confirmed active on this device — an additional `AD`-signed anti-replay layer exists for all **state-changing POSTs** (not GETs). This project deliberately avoids POST endpoints, so this mechanism is out of scope, but documented here for anyone extending this project into write operations.
+- `ACCESSIBLE_ID_SUPPORT: true` is confirmed active on this device. Confirmed from source: the `RD`/`AD` request-signing mechanism **is used by this router** — specifically for every `goform_set_cmd_process` POST *except* `LOGIN` and `SET_WEB_LANGUAGE`. It is never used for GET requests. This project's request surface (LD fetch, login, battery reads) happens to fall entirely outside where RD/AD applies, which is why it's never been encountered in practice — but the mechanism is confirmed active on this device, not absent. Relevant only if this project is ever extended into write operations.
 - Store the router password in Android Keystore / EncryptedSharedPreferences — the vendor itself deliberately disabled password persistence in the web UI (`HAS_SAVE_LOGIN_PASSWORD: false`), which is a reasonable signal to follow.
 
 ---
@@ -155,6 +172,14 @@ Hardcoded 3-hour (10800s) assumption, linear scaling. A rate-of-drain-based esti
 - Whether a `Referer` header is required/enforced on this specific device's firmware (some ZTE firmware rejects goform requests without it; untested here since browser sends it automatically).
 - Exact validity window / reuse behavior of the `LD` nonce.
 - Result code `"5"` on login — cause not characterized.
+
+---
+
+## Implementation Notes (Python/requests-specific, but generalizable)
+
+- Don't manually percent-encode characters (e.g. `%2C` for commas) inside a `params` dict passed to `requests` — it encodes the dict's values itself, so manual encoding gets double-encoded (`%2C` → `%252C`) and silently breaks the `cmd` field parsing. Pass raw values (`"Language,cr_version"`), not pre-encoded ones.
+- Send a `Referer` header matching `{base_url}/index.html` on requests — some ZTE firmware is known to reject `goform` requests missing it; browsers send this automatically and invisibly, so it's easy to omit by accident in a script.
+- Prefer `requests.Session()` over manually tracking a `stok` string — it handles cookie storage and attachment across requests automatically, removing a whole class of "forgot to attach the cookie" bugs.
 
 ---
 
