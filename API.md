@@ -1,10 +1,12 @@
-# MTN MF935 (ZTE MF93D) — Web API Reference (v1)
+# MTN-variant ZTE MF935 (MF93D) — Web API Reference (v1)
 
-> Reverse-engineered from the device's own web admin panel JS (`goform`-based API).
-> Device identifies internally as `ufi/mf93d`. WebUI title: "MTN BROADBAND 4G MiFi MF935".
-> Base URL used in testing: `https://mtnbroadband.ng` (verify this resolves to your local router IP — do not assume it is shared/public infrastructure).
+> **Scope:** This document is written explicitly for the **MTN Nigeria-branded variant** of the ZTE MF935 (internal device ID `ufi/mf93d`, WebUI title "MTN BROADBAND 4G MiFi MF935"). Every finding here was reverse-engineered from *this specific device's* own web admin panel JS, not from a generic ZTE reference or a different model's repo.
+>
+> **⚠️ Portability warning:** this may work, partially or fully, on other MF935 units (including non-MTN/unbranded variants) or related ZTE devices, since much of the core `goform` API convention is shared across ZTE's MiFi line. **Do not assume compatibility.** Carrier branding and device-specific config overrides (see the `config/<DEVICE>/config` layering noted below) have already been shown, in this project's own research, to change real behavior between otherwise-similar ZTE devices. If applying this to a different variant: re-verify the config flags (`WEB_ATTR_IF_SUPPORT_SHA256`, `ACCESSIBLE_ID_SUPPORT`, `MAX_LOGIN_COUNT`), the exact field names, and the auth flow against that device's own JS before trusting this document's specifics. Treat this as a strong starting point, not a guarantee.
+>
+> Base URL used in testing: `http://192.168.0.1` (confirmed-working, local IP, plain HTTP — see Connection note below). `https://mtnbroadband.ng` also observed working as a DNS alias for the same device in this setup — do not assume this hostname is shared/public infrastructure on a different network.
 
-**Status:** Auth flow and battery polling fully verified against source. Session timeout duration is NOT precisely pinned — see [Open Items](#open-items).
+**Status:** Auth flow (including logout/`AD` signing) and battery polling fully verified against source, for the device described above. Session timeout duration is NOT precisely pinned — see [Open Items](#open-items).
 
 ---
 
@@ -82,6 +84,43 @@ hashed_password = outer                   // hex string, UPPERCASE — this is w
 
 ---
 
+## 2b. Logout (optional — confirmed via source, not a core feature of this project)
+
+```
+POST /goform/goform_set_cmd_process
+Content-Type: application/x-www-form-urlencoded
+
+isTest=false&goformId=LOGOUT&AD=<computed AD value>
+```
+
+Unlike `LOGIN`, `LOGOUT` is **not** exempt from the router's `AD` request-signing requirement — it must be computed and attached, or the request will very likely be rejected/ignored.
+
+### `AD` computation, fully traced to source
+
+```
+rd0 = wa_inner_version   (from the getLanguage / device-version endpoint response)
+rd1 = cr_version         (from the same response — note the order: rd0/rd1 are swapped relative to how the two fields are usually named together)
+
+inner = SHA256(rd0 + rd1)
+AD    = SHA256(inner + RD)
+```
+
+Where `RD` is a **separate** nonce (not `LD`) fetched the same way LD is: `GET /goform/goform_get_cmd_process?cmd=RD`.
+
+**Origin chain of `rd0`/`rd1` (documented in full since it is genuinely non-obvious):**
+1. Declared as global JS variables, initialized to empty strings, in the app's bootstrap file (`main.js`).
+2. Normally populated on every page load by `language.js`'s init routine, which calls the device-version endpoint and maps `rd0 = wa_inner_version`, `rd1 = cr_version`.
+3. Defensively re-populated by the login page's own login handler if still empty at click-time (same source, same mapping) — a page-load-timing safeguard that this project's own request sequencing doesn't need to replicate, since we control call order deterministically.
+4. **`rd0`/`rd1` are NOT cookies**, despite the naming — this was an incorrect assumption made mid-project and corrected against source. They are ordinary response fields threaded through as JS globals.
+
+Reimplementation just needs: call the device-version endpoint fresh, take `wa_inner_version` and `cr_version` from it, fetch a fresh `RD`, and compute the hash in the order above — no need to wait for or replicate any client-side global-variable timing.
+
+Successful logout response: `{"result": "success"}`.
+
+This project has no functional need for logout (sessions can be left to idle-timeout, or will be evicted by the next login per the single-slot behavior below) — implemented here for completeness/optional use, not because the app depends on it.
+
+---
+
 ## 3. Poll Battery (narrow — use this for frequent polling)
 
 ```
@@ -154,7 +193,7 @@ Hardcoded 3-hour (10800s) assumption, linear scaling. A rate-of-drain-based esti
 ## Security Notes (for README, not implementation)
 
 - The `multi_data` endpoint returns LAN IP, station MAC address, SMS unread flags, and connected-device counts once authenticated — treat as sensitive, don't log/persist unnecessarily.
-- `ACCESSIBLE_ID_SUPPORT: true` is confirmed active on this device. Confirmed from source: the `RD`/`AD` request-signing mechanism **is used by this router** — specifically for every `goform_set_cmd_process` POST *except* `LOGIN` and `SET_WEB_LANGUAGE`. It is never used for GET requests. This project's request surface (LD fetch, login, battery reads) happens to fall entirely outside where RD/AD applies, which is why it's never been encountered in practice — but the mechanism is confirmed active on this device, not absent. Relevant only if this project is ever extended into write operations.
+- `ACCESSIBLE_ID_SUPPORT: true` is confirmed active on this device. Confirmed from source: the `RD`/`AD` request-signing mechanism **is used by this router** — specifically for every `goform_set_cmd_process` POST *except* `LOGIN` and `SET_WEB_LANGUAGE` (this includes `LOGOUT` — see [section 2b](#2b-logout-optional--confirmed-via-source-not-a-core-feature-of-this-project) for the fully-traced formula). It is never used for GET requests. This project's core request surface (LD fetch, login, battery reads) falls entirely outside where RD/AD applies. Relevant to any *other* write operation this project might be extended into (reboot, wifi/SMS/APN settings, etc.) — those remain unimplemented and unverified here.
 - Store the router password in Android Keystore / EncryptedSharedPreferences — the vendor itself deliberately disabled password persistence in the web UI (`HAS_SAVE_LOGIN_PASSWORD: false`), which is a reasonable signal to follow.
 
 ---
@@ -183,7 +222,13 @@ Hardcoded 3-hour (10800s) assumption, linear scaling. A rate-of-drain-based esti
 
 ---
 
+## Credits / Prior Work
+
+- [teixeluis/zte-lte-modem](https://github.com/teixeluis/zte-lte-modem) — a Home Assistant integration for a different ZTE MiFi model (MF266), documenting the shared `goform` API convention (including the `LD` nonce and `battery_*` field names). Used in this project as an early cross-reference to validate findings before they were confirmed directly against this device's own JS source. Where this document and that repo differ (e.g. device-specific config flags, hash mode), this document's findings take precedence, since they are sourced from the MTN MF935/MF93D's own code rather than the MF266's.
+
+---
+
 ## Explicitly Out of Scope (by design)
 
-- Any `goformId` other than `LOGIN` (e.g. `REBOOT_DEVICE`, `SHUTDOWN_DEVICE`, wifi/SMS/APN settings) — this project is strictly read-only monitoring.
-- The `AD`/`RD` request-signing mechanism used by state-changing POSTs.
+- Any `goformId` other than `LOGIN` and (optionally) `LOGOUT` (e.g. `REBOOT_DEVICE`, `SHUTDOWN_DEVICE`, wifi/SMS/APN settings) — this project is strictly read-only monitoring, with logout implemented only for completeness.
+- The `AD`/`RD` request-signing mechanism as it applies to any write operation *other than* `LOGOUT` (which is documented above) — not implemented or verified for other state-changing POSTs.

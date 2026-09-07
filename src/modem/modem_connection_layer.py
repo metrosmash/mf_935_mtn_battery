@@ -173,15 +173,15 @@ class ZteModemException(Exception):
 ### testing as i am going this is just to learn 
 mf_935 = ModemConnection("http", "192.168.0.1","80","username","password")
 
-def conv_get_login_status():
-    r = mf_935.check_login_status()
+# def conv_get_login_status():
+#     r = mf_935.check_login_status()
 
-    print(r.json())
+#     print(r.json())
 
-r = mf_935.login()
+# r = mf_935.login()
 
-conv_get_login_status()
+# conv_get_login_status()
 
-r = mf_935.logout()
+# r = mf_935.logout()
 
-conv_get_login_status()
+# conv_get_login_status()
