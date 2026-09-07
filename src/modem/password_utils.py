@@ -1,6 +1,11 @@
 import hashlib 
 
 
+def calculate_ad(cr_version, wa_inner_version, rd):
+    inner_hash = hashlib.sha256((wa_inner_version + cr_version).encode('utf-8')).hexdigest().upper()
+
+    return hashlib.sha256((inner_hash + rd).encode('utf-8')).hexdigest().upper()
+
 
 # calculate raw password hash
 # def hash_raw_password(raw_password: str)-> str:

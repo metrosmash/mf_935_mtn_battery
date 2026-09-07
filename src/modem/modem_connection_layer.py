@@ -1,5 +1,5 @@
 import requests 
-from password_utils import hash_password
+from password_utils import hash_password, calculate_ad
 import urllib.parse
 from dotenv import load_dotenv # remove this and change to a more secure system 
 import os 
@@ -75,13 +75,18 @@ class ModemConnection:
         
         return requests.get(self.url + ZTE_API_BASE + GET_CMD, params = params, headers = headers)
 
+    def check_login_status(self):
+        headers = { "Referer": self.url + "/index.html", "Host": self.host + ":" + self.port, "Accept": "application/json, text/javascript, */*; q=0.01", "Cookie": self.cookie }
+        params = {"cmd" : "loginfo"}
+
+        return requests.get(self.url + ZTE_API_BASE + GET_CMD, params=params, headers=headers)
+
     
     def login(self):
 
         resp = self.get_ld()
 
-        query = parse('$.LD')
-        ld = query.find(resp.json())[0].value
+        ld = resp.json()['LD']
 
         resp =  self.send_login_command(inner_hash, ld)
 
@@ -102,26 +107,41 @@ class ModemConnection:
         # self.cookie = result.group(0)
         # _LOGGER.debug('login: cookie: %s', str(self.cookie))
 
+    def send_logout_command(self, ad):
+        headers = { "Origin": self.url, "Referer": self.url + "/index.html", "Host": self.host + ":" + self.port, "Accept": "application/json, text/javascript, */*; q=0.01" }
+        params = { "isTest": "false", "goformId": "LOGOUT", "AD": ad}
 
-    def logout(self, cr_version, wa_inner_version, rd):
+        return requests.post(self.url + ZTE_API_BASE + SET_CMD, data=params, headers=headers)
+
+
+    def logout(self):
         """
         logout closes the session with the modem, invalidating the session cookie.
 
         :return: a json payload containing "result": "success" in case of a successful logout.
         """
-        self.ad = calculateAd(cr_version, wa_inner_version, rd)
+        resp = self.get_device_version()
 
-        headers = { "Origin": self.url, "Referer": self.url + "/index.html", "Host": self.host + ":" + self.port, "Accept": "application/json, text/javascript, */*; q=0.01" }
-        params = { "isTest": "false", "goformId": "LOGOUT", "AD": self.ad}
+        
+        cr_version = resp.json()['cr_version']
+        wa_inner_version = resp.json()['wa_inner_version']
 
-        return requests.post(self.url + ZTE_API_BASE + SET_CMD, data=params, headers=headers)
+        resp = self.get_rd()
 
-    
-    def check_login_status(self):
-        headers = { "Referer": self.url + "/index.html", "Host": self.host + ":" + self.port, "Accept": "application/json, text/javascript, */*; q=0.01", "Cookie": self.cookie }
-        params = {"cmd" : "loginfo"}
+        rd = resp.json()['RD']
+       
+        ad = calculate_ad(cr_version, wa_inner_version, rd)
 
-        return requests.get(self.url + ZTE_API_BASE + GET_CMD, params=params, headers=headers)
+        resp = self.send_logout_command(ad)
+
+        resp = self.check_login_status()
+
+        if  resp.json()['loginfo']  == 'ok':
+            print("Logout Unsucessfull: ")
+        else: 
+            print(f"Logout Sucessfull")
+
+
 
 
 
@@ -146,15 +166,22 @@ class ZteModemException(Exception):
 
 
 
-# utils function 
 
-def calculateAd(cr_version, wa_inner_version, rd):
-    prefixHash = hashlib.md5((cr_version + wa_inner_version).encode('utf-8')).hexdigest()
 
-    return hashlib.md5((prefixHash + rd).encode('utf-8')).hexdigest().upper()
 
 
 ### testing as i am going this is just to learn 
 mf_935 = ModemConnection("http", "192.168.0.1","80","username","password")
 
+def conv_get_login_status():
+    r = mf_935.check_login_status()
+
+    print(r.json())
+
 r = mf_935.login()
+
+conv_get_login_status()
+
+r = mf_935.logout()
+
+conv_get_login_status()
