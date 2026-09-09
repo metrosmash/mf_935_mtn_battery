@@ -169,7 +169,7 @@ class ZteModemException(Exception):
 
 
 
-
+if __name__ = "__main__":
 ### testing as i am going this is just to learn 
 mf_935 = ModemConnection("http", "192.168.0.1","80","username","password")
 
