@@ -23,7 +23,7 @@ class ModemConnection:
         self.session.headers.update({"Referer" : f"{self.url}/index.html", "Host": f"{self.host}:{self.port}",
                                         "Accept":"Application/json,text/javascript, */*; q=0.01"})
 
-    def get_device_version(self)-> dict:
+    def get_device_version(self):
         """
         gets the device version from the router 
         """
@@ -31,7 +31,7 @@ class ModemConnection:
 
         return self.session.get(self.url + ZTE_API_BASE + GET_CMD, params = params)
 
-    def get_ld(self)-> dict:
+    def get_ld(self):
         """
         gets the LD value from the router 
         """
@@ -39,7 +39,7 @@ class ModemConnection:
 
         return self.session.get(self.url + ZTE_API_BASE + GET_CMD, params = params)
 
-    def get_rd(self)-> dict:
+    def get_rd(self):
         """
         gets the RD value from the router 
         """
@@ -47,7 +47,7 @@ class ModemConnection:
 
         return self.session.get(self.url + ZTE_API_BASE + GET_CMD, params = params)
 
-    def send_login_command(self, inner_hash: str, ld: str )-> dict:
+    def send_login_command(self, inner_hash: str, ld: str ):
             # Note that Origins is added as just in case 
             headers = { "Origin": self.url}
             # different from telexis github i would be storing the inner_hash and using it 
@@ -57,25 +57,25 @@ class ModemConnection:
 
             return self.session.post(self.url + ZTE_API_BASE + SET_CMD, data=params, headers=headers)
 
-    def get_battery_value(self)-> dict:
+    def get_battery_value(self):
 
         params = {"isTest": "false","cmd": "battery_value"}
         
         return self.session.get(self.url + ZTE_API_BASE + GET_CMD, params = params)
     
-    def get_battery_state(self)-> dict:
+    def get_battery_state(self):
 
         params = {"multi_data": "1", "isTest" : "false","cmd" : "battery_charging,battery_vol_percent"} 
         
         return self.session.get(self.url + ZTE_API_BASE + GET_CMD, params = params)
 
-    def check_login_status(self)-> dict:
+    def check_login_status(self):
         params = {"cmd" : "loginfo"}
 
         return self.session.get(self.url + ZTE_API_BASE + GET_CMD, params=params)
 
     
-    def login(self, inner_hash: str)-> dict:
+    def login(self, inner_hash: str):
 
         resp = self.get_ld()
 
@@ -89,7 +89,7 @@ class ModemConnection:
             print(f"request:{result} - Login Sucessfull")
         
 
-    def send_logout_command(self, ad: str)-> dict:
+    def send_logout_command(self, ad: str):
         headers = { "Origin": self.url}
         params = { "isTest": "false", "goformId": "LOGOUT", "AD": ad}
 
@@ -140,7 +140,7 @@ class ZteModemException(Exception):
 
 
 
-
+if __name__ = "__main__":
 ### testing as i am going this is just to learn 
 mf_935 = ModemConnection("http", "192.168.0.1","80")
 
@@ -156,5 +156,3 @@ mf_935 = ModemConnection("http", "192.168.0.1","80")
 # r = mf_935.logout()
 
 # conv_get_login_status()
-resp = mf_935.get_device_version()
-print(resp.json())
