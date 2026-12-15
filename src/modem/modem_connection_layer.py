@@ -1,6 +1,5 @@
 import requests 
 from password_utils import hash_password, calculate_ad
-import urllib.parse
 from dotenv import load_dotenv # remove this and change to a more secure system 
 import os 
 
