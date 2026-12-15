@@ -109,13 +109,13 @@ should never be committed to the repository.
 
 ## Running the current code
 
-Create or activate the project virtual environment, install the dependencies, and
-run the connection-layer experiment from `src/modem`:
+Create or activate the project virtual environment and install the dependencies:
 
 ```powershell
 pip install -r requirements.txt
-python modem_connection_layer.py
+python -m pytest tests/ -q
 ```
 
-The current script is still an exploration tool. It does not yet run the complete
+The stabilized connection layer lives in `src/modem/` and is covered by mocked
+tests that run without the physical MiFi. It does not yet run the complete
 battery monitoring service described above.
