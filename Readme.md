@@ -109,13 +109,25 @@ should never be committed to the repository.
 
 ## Running the current code
 
-Create or activate the project virtual environment and install the dependencies:
+From the repo root, with the virtual environment active:
 
 ```powershell
 pip install -r requirements.txt
 python -m pytest tests/ -q
 ```
 
-The stabilized connection layer lives in `src/modem/` and is covered by mocked
-tests that run without the physical MiFi. It does not yet run the complete
-battery monitoring service described above.
+Provision the inner hash once (prompts securely, never stores the password):
+
+```powershell
+python provision_inner_hash.py
+```
+
+Then run the CLI with `src/` on the path. Do not run `status` and `monitor`
+at the same time — the MiFi holds one global session and concurrent pollers
+evict each other:
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m modem.cli status
+python -m modem.cli monitor --dry-run
+```
