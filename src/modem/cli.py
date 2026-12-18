@@ -77,7 +77,10 @@ def cmd_monitor(dry_run: bool = False) -> int:
     sink = DryRunAlert() if dry_run else ConsoleAlert()
     logging.basicConfig(level=logging.INFO)
     logger.info("monitor starting (single poller; stop others first)")
-    run_loop(config, monitor, sink, lambda: load_status(config))
+    try:
+        run_loop(config, monitor, sink, lambda: load_status(config))
+    except KeyboardInterrupt:
+        logger.info("monitor stopped by user")
     return 0
 
 
