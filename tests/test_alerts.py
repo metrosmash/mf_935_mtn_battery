@@ -13,7 +13,7 @@ def make_status():
 
 
 def test_console_sink_delivers_without_secrets(capsys):
-    ConsoleAlert().send((MonitorEvent.LOW_BATTERY, make_status()))
+    ConsoleAlert().send((MonitorEvent.LOW_BATTERY, 15, False))
 
     output = capsys.readouterr().out
     assert "LOW_BATTERY" in output
@@ -23,6 +23,6 @@ def test_console_sink_delivers_without_secrets(capsys):
 
 
 def test_dry_run_evaluates_without_delivering(capsys):
-    DryRunAlert().send((MonitorEvent.LOW_BATTERY, make_status()))
+    DryRunAlert().send((MonitorEvent.LOW_BATTERY, 15, False))
 
     assert capsys.readouterr().out == ""
