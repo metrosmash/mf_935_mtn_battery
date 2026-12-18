@@ -131,3 +131,29 @@ $env:PYTHONPATH = "src"
 python -m modem.cli status
 python -m modem.cli monitor --dry-run
 ```
+
+## Desktop frontend (`frontend/desktop` branch)
+
+A small floating pill window shows the battery percent at a glance, with a
+tray icon alongside it. Both share one poller. Toasts fire on low battery,
+full charge, and unreachable/reachable transitions.
+
+```powershell
+$env:PYTHONPATH = "src"
+b_alert_env\Scripts\python.exe -m tray.app
+```
+
+The pill is a normal window: drag it anywhere and leave it visible while you
+work (scrolling included). Colors: green charging, amber low and not charging,
+grey unreachable or no session. Close the window (X), Quit from the tray
+menu, or `Ctrl+C` in the terminal — all three stop the poller and close
+everything.
+
+Run this app **or** `python -m modem.cli monitor`, never both — the MiFi
+holds one global session and concurrent pollers evict each other. `status`
+one-shots are fine for debugging but do not loop them alongside the app.
+Stop either one with `Ctrl+C`, or quit from the tray menu.
+
+Menu: Refresh now, Pause 30 min, Quit. Thresholds stay in `.env`
+(`LOW_BATTERY_PERCENT`, `FULL_BATTERY_PERCENT`). To autostart on Windows, drop
+a shortcut launching `python -m tray.app` into the Startup folder.
