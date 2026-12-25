@@ -1,4 +1,4 @@
-from tray.app import TrayApp
+from mifi_desktop.app import TrayApp
 
 
 def test_menu_callbacks_accept_pystray_args():

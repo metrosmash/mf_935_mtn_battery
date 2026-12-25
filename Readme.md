@@ -61,8 +61,8 @@ follow-up options.
 - The MF935 API endpoints and authentication flow are documented in [API.md](API.md).
 - The Python modem connection layer can request device data, fetch login nonces,
 	calculate the login hash, and read battery fields.
-- The battery monitor, persistence layer, event detection, and notifications are
-	not implemented yet.
+- The monitor loop, event detection, and console and desktop alerts are
+	implemented; persistent reading and alert history are not.
 - Development credentials currently use `.env` and a stored password hash. Move
 	secrets to [keyring](https://pypi.org/project/keyring/) before treating this as
 	a long-running or shared installation.
@@ -113,34 +113,38 @@ From the repo root, with the virtual environment active:
 
 ```powershell
 pip install -r requirements.txt
-python -m pytest tests/ -q
+python -m pytest -q
 ```
+
+The shared modem implementation is in `packages/mifi-core`, with product
+sources and their focused tests in `products/terminal` and `products/desktop`.
 
 Provision the inner hash once (prompts securely, never stores the password):
 
 ```powershell
-python provision_inner_hash.py
+python tools\provision_inner_hash.py
 ```
 
-Then run the CLI with `src/` on the path. Do not run `status` and `monitor`
-at the same time — the MiFi holds one global session and concurrent pollers
-evict each other:
+The repository is organized as a shared modem core plus separate terminal and
+desktop products. Set the source paths before running either product. Do not
+run `status` and `monitor` at the same time — the MiFi holds one global session
+and concurrent pollers evict each other:
 
 ```powershell
-$env:PYTHONPATH = "src"
-python -m modem.cli status
-python -m modem.cli monitor --dry-run
+$env:PYTHONPATH = "packages\mifi-core\src;products\terminal\src"
+python -m mifi_terminal.cli status
+python -m mifi_terminal.cli monitor --dry-run
 ```
 
-## Desktop frontend (`frontend/desktop` branch)
+## Desktop product
 
 A small floating pill window shows the battery percent at a glance, with a
 tray icon alongside it. Both share one poller. Toasts fire on low battery,
 full charge, and unreachable/reachable transitions.
 
 ```powershell
-$env:PYTHONPATH = "src"
-b_alert_env\Scripts\python.exe -m tray.app
+$env:PYTHONPATH = "packages\mifi-core\src;products\desktop\src"
+b_alert_env\Scripts\python.exe -m mifi_desktop.app
 ```
 
 The pill is a normal window: drag it anywhere and leave it visible while you
@@ -149,11 +153,11 @@ grey unreachable or no session. Close the window (X), Quit from the tray
 menu, or `Ctrl+C` in the terminal — all three stop the poller and close
 everything.
 
-Run this app **or** `python -m modem.cli monitor`, never both — the MiFi
+Run this app **or** `python -m mifi_terminal.cli monitor`, never both — the MiFi
 holds one global session and concurrent pollers evict each other. `status`
 one-shots are fine for debugging but do not loop them alongside the app.
 Stop either one with `Ctrl+C`, or quit from the tray menu.
 
 Menu: Refresh now, Pause 30 min, Quit. Thresholds stay in `.env`
 (`LOW_BATTERY_PERCENT`, `FULL_BATTERY_PERCENT`). To autostart on Windows, drop
-a shortcut launching `python -m tray.app` into the Startup folder.
+a shortcut launching `python -m mifi_desktop.app` into the Startup folder.

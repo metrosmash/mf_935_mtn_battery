@@ -1,5 +1,5 @@
 from modem.zte_mf935 import ZteMf935
-from tests.test_auth_and_poll import FakeResponse
+from support import FakeResponse
 
 
 def test_logout_returns_true_when_session_cleared(monkeypatch):

@@ -1,15 +1,5 @@
 from modem.zte_mf935 import ModemAuthError, SessionExpiredError, ZteMf935
-
-
-class FakeResponse:
-    def __init__(self, payload):
-        self.payload = payload
-
-    def raise_for_status(self):
-        return None
-
-    def json(self):
-        return self.payload
+from support import FakeResponse
 
 
 def _logged_in_poll(monkeypatch, modem, payload):

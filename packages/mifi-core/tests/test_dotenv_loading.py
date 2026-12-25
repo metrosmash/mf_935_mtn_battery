@@ -1,5 +1,15 @@
 from modem.config import ModemConfig
 from modem.secrets import EnvSecretProvider
+from modem.service import load_config
+
+
+def test_shared_config_loader_reads_dotenv_from_working_directory(tmp_path, monkeypatch):
+    env_file = tmp_path / ".env"
+    env_file.write_text('MIFI_HOST="192.168.0.5"\n', encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("MIFI_HOST", raising=False)
+
+    assert load_config().host == "192.168.0.5"
 
 
 def test_dotenv_file_values_flow_into_config_and_secrets(tmp_path, monkeypatch):

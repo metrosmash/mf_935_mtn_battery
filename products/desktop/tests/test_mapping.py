@@ -2,8 +2,8 @@ from datetime import datetime, timezone
 
 from modem.battery import BatteryStatus
 from modem.monitor import Monitor, MonitorEvent
-from tray.app import ALERT_EVENTS, TrayAlert
-from tray.icons import icon_state, icon_text, tooltip
+from mifi_desktop.app import ALERT_EVENTS, TrayAlert
+from mifi_desktop.icons import icon_state, icon_text, tooltip
 
 
 def make_status(percent, charging, reachable=True, session_available=True):

@@ -1,7 +1,7 @@
 """Windows desktop frontend for the ZTE MF935 battery monitor.
 
 Small floating pill window plus a tray icon, sharing one poller. Run this app
-OR ``python -m modem.cli monitor``, never both: the device holds one global
+OR ``python -m mifi_terminal.cli monitor``, never both: the device holds one global
 session slot and concurrent pollers evict each other.
 """
 
@@ -11,10 +11,8 @@ import time
 
 from modem.alerts import AlertSink
 from modem.battery import BatteryStatus
-from modem.cli import find_env_file, load_status
-from modem.config import ModemConfig
 from modem.monitor import Monitor, MonitorEvent, run_once
-from modem.secrets import EnvSecretProvider
+from modem.service import load_config, load_status
 
 from .icons import render_icon, tooltip
 
@@ -169,14 +167,7 @@ def render_icon_snapshot_pending():
 
 
 def main() -> int:
-    env_file = find_env_file()
-    if env_file:
-        config = ModemConfig.from_dotenv(env_file)
-        secrets = EnvSecretProvider.from_dotenv(env_file)
-    else:
-        config = ModemConfig.from_env()
-        secrets = EnvSecretProvider()
-    _ = secrets
+    config = load_config()
     app = TrayApp(
         poll_interval_seconds=config.poll_interval_seconds,
         low_percent=config.low_battery_percent,

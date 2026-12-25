@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from modem.battery import BatteryStatus
-from tray.widget import pill_colors, pill_text, pill_toast
+from mifi_desktop.widget import pill_colors, pill_text, pill_toast
 
 
 def make_status(percent, charging, reachable=True, session_available=True):
