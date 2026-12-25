@@ -1,5 +1,5 @@
 from modem.zte_mf935 import ZteMf935
-from tests.test_auth_and_poll import FakeResponse
+from support import FakeResponse
 
 
 def test_expired_session_triggers_one_bounded_relogin(monkeypatch):

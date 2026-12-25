@@ -1,6 +1,6 @@
 import json
 
-from modem import cli
+from mifi_terminal import cli
 
 
 def test_status_prints_safe_json_only(capsys, monkeypatch):
